@@ -1,0 +1,4 @@
+<resources>
+
+    <style name="Theme.NutriAI" parent="Theme.MaterialComponents.Light" />
+</resources>
