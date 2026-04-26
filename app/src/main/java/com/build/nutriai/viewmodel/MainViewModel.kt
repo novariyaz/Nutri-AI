@@ -5,11 +5,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.mutableStateListOf
 import com.build.nutriai.BuildConfig
 import com.build.nutriai.data.local.entity.DailyLog
+import com.build.nutriai.data.local.entity.DailyTask
 import com.build.nutriai.data.local.entity.UserProfile
 import com.build.nutriai.data.repository.NutriRepository
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+
+import com.build.nutriai.util.Resource
 
 class MainViewModel(private val repository: NutriRepository) : ViewModel() {
 
@@ -19,11 +22,34 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
     private val _isChatLoading = MutableStateFlow(false)
     val isChatLoading: StateFlow<Boolean> = _isChatLoading
 
+    private val _errorState = MutableStateFlow<String?>(null)
+    val errorState: StateFlow<String?> = _errorState
+
+    val dailyTasks: StateFlow<List<DailyTask>> = repository.getDailyTasks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _completedTask = MutableSharedFlow<DailyTask?>(replay = 0)
+    val completedTask: SharedFlow<DailyTask?> = _completedTask
+
+    fun clearCompletedTask() {
+        viewModelScope.launch {
+            _completedTask.emit(null)
+        }
+    }
+
     init {
         _chatMessages.add(ChatMessage("Hello! I'm your AI nutrition & fitness assistant. Ask me anything about diet, workouts, or health! 💪", isBot = true))
     }
 
     val userProfile: StateFlow<UserProfile?> = repository.getUserProfile()
+        .onEach { profile ->
+            if (profile != null) {
+                repository.setApiKeys(
+                    primary = BuildConfig.API_KEY,
+                    backup = profile.backupApiKey
+                )
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _isLoggedIn = MutableStateFlow<Boolean?>(null)
@@ -53,9 +79,13 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
         }
     }
 
-    private fun calculateNutritionGoals(profile: UserProfile): UserProfile {
-        // Mifflin-St Jeor Equation
-        val bmr = if (profile.gender.lowercase() == "male") {
+    private fun shouldUseAI(task: String): Boolean {
+        // In a real app, this could check for subscription status or API quota
+        return BuildConfig.API_KEY.isNotBlank()
+    }
+
+    fun calculateNutritionGoals(profile: UserProfile): UserProfile {
+        val bmr = if (profile.gender.equals("male", ignoreCase = true)) {
             (10 * profile.weight) + (6.25 * profile.height) - (5 * profile.age) + 5
         } else {
             (10 * profile.weight) + (6.25 * profile.height) - (5 * profile.age) - 161
@@ -63,25 +93,25 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
 
         val activityMultiplier = when (profile.activityLevel.lowercase()) {
             "sedentary" -> 1.2
-            "light" -> 1.375
-            "moderate" -> 1.55
-            "active" -> 1.725
-            "very active" -> 1.9
+            "lightly active" -> 1.375
+            "moderately active" -> 1.55
+            "very active" -> 1.725
+            "extra active" -> 1.9
             else -> 1.2
         }
 
         val tdee = (bmr * activityMultiplier).toInt()
         
         val adjustedCalories = when (profile.goal.lowercase()) {
-            "weight loss" -> tdee - 500
-            "weight gain" -> tdee + 500
+            "weight loss" -> tdee - 400
+            "weight gain" -> tdee + 400
             else -> tdee
         }
 
-        // Standard macro split: 30% Protein, 40% Carbs, 30% Fat
-        val proteinGoal = (adjustedCalories * 0.3 / 4).toInt()
-        val carbsGoal = (adjustedCalories * 0.4 / 4).toInt()
-        val fatGoal = (adjustedCalories * 0.3 / 9).toInt()
+        val proteinGoal = (profile.weight * 2.0).toInt()
+        val fatGoal = (adjustedCalories * 0.25 / 9).toInt()
+        val remainingCalories = adjustedCalories - (proteinGoal * 4) - (fatGoal * 9)
+        val carbsGoal = remainingCalories / 4
 
         return profile.copy(
             dailyCalorieGoal = adjustedCalories,
@@ -105,13 +135,12 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
             val profile = repository.getUserProfile().first() ?: return@launch
 
             if (lastLog == null || lastLog.date != today) {
-                // New Day Reset
                 repository.saveDailyLog(DailyLog(today))
+                repository.generateDailyTasks(profile)
                 
-                // Streak Logic
                 val yesterday = LocalDate.now().minusDays(1).toString()
-                val newStreak = if (lastLog?.date == yesterday && lastLog.caloriesConsumed > 0) {
-                    profile.streak + 1
+                val newStreak = if (lastLog?.date == yesterday) {
+                    if (lastLog.caloriesConsumed > 0) profile.streak + 1 else profile.streak
                 } else if (lastLog?.date == today) {
                     profile.streak
                 } else {
@@ -124,42 +153,133 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
 
     fun logMeal(calories: Int, protein: Int, carbs: Int, fat: Int) {
         viewModelScope.launch {
-            val currentLog = todayLog.value
-            val updatedLog = currentLog.copy(
-                caloriesConsumed = currentLog.caloriesConsumed + calories,
-                proteinConsumed = currentLog.proteinConsumed + protein,
-                carbsConsumed = currentLog.carbsConsumed + carbs,
-                fatConsumed = currentLog.fatConsumed + fat
-            )
-            repository.saveDailyLog(updatedLog)
+            try {
+                val currentLog = todayLog.value
+                val updatedLog = currentLog.copy(
+                    caloriesConsumed = currentLog.caloriesConsumed + calories,
+                    proteinConsumed = currentLog.proteinConsumed + protein,
+                    carbsConsumed = currentLog.carbsConsumed + carbs,
+                    fatConsumed = currentLog.fatConsumed + fat
+                )
+                repository.saveDailyLog(updatedLog)
+            } catch (e: Exception) {
+                _errorState.value = "Failed to log meal: ${e.localizedMessage}"
+            }
         }
     }
 
-    private val _dietPlan = MutableStateFlow<String?>(null)
-    val dietPlan: StateFlow<String?> = _dietPlan
-
-    private val _workoutPlan = MutableStateFlow<String?>(null)
-    val workoutPlan: StateFlow<String?> = _workoutPlan
-
-    fun generateDietPlan() {
+    fun addWater(amountMl: Int) {
         viewModelScope.launch {
+            repository.addWater(todayLog.value.date, amountMl)
+            // Small delay to ensure DB update is reflected in todayLog flow
+            kotlinx.coroutines.delay(100)
+            checkTaskCompletion()
+        }
+    }
+
+    fun completeTask(task: DailyTask) {
+        viewModelScope.launch {
+            repository.updateTaskStatus(task.id, true)
+            _completedTask.emit(task)
+            checkAllTasksCompleted()
+        }
+    }
+
+    private fun checkAllTasksCompleted() {
+        viewModelScope.launch {
+            val tasks = dailyTasks.value
+            if (tasks.isNotEmpty() && tasks.all { it.isCompleted || it.type == "WORKOUT" }) { // Workout might be manual
+                val profile = userProfile.value ?: return@launch
+                repository.saveUserProfile(profile.copy(streak = profile.streak + 1))
+            }
+        }
+    }
+
+    private fun checkTaskCompletion() {
+        viewModelScope.launch {
+            val log = todayLog.value
+            val tasks = dailyTasks.value
             val profile = userProfile.value ?: return@launch
-            val response = repository.generatePlan(BuildConfig.API_KEY, profile, "diet")
+
+            tasks.forEach { task ->
+                if (!task.isCompleted) {
+                    val isNowCompleted = when (task.type) {
+                        "WATER" -> log.waterIntakeMl >= task.targetValue
+                        "PROTEIN" -> log.proteinConsumed >= task.targetValue
+                        "CALORIES" -> log.caloriesConsumed <= task.targetValue && log.caloriesConsumed > 0
+                        else -> false
+                    }
+                    if (isNowCompleted) {
+                        completeTask(task)
+                    }
+                }
+            }
+        }
+    }
+
+    private val _dietPlan = MutableStateFlow<Resource<String>?>(null)
+    val dietPlan: StateFlow<Resource<String>?> = _dietPlan
+
+    private val _workoutPlan = MutableStateFlow<Resource<String>?>(null)
+    val workoutPlan: StateFlow<Resource<String>?> = _workoutPlan
+
+    private val _insights = MutableStateFlow<Resource<String>?>(null)
+    val insights: StateFlow<Resource<String>?> = _insights
+
+    fun generateInsights() {
+        val profile = userProfile.value ?: return
+        viewModelScope.launch {
+            _insights.value = Resource.Loading()
+            val logs = recentLogs.value
+            val response = repository.generateInsights(profile, logs)
+            _insights.value = response
+        }
+    }
+
+    fun generateDietPlan(duration: String = "1 Week", foodType: String = "Both", budget: String = "500") {
+        val profile = userProfile.value ?: return
+        
+        viewModelScope.launch {
+            _dietPlan.value = Resource.Loading()
+            val response = repository.generatePlan(
+                profile = profile,
+                type = "diet",
+                duration = duration,
+                foodType = foodType,
+                budget = budget
+            )
             _dietPlan.value = response
         }
     }
 
     fun generateWorkoutPlan() {
+        val profile = userProfile.value ?: return
         viewModelScope.launch {
-            val profile = userProfile.value ?: return@launch
-            val response = repository.generatePlan(BuildConfig.API_KEY, profile, "workout")
+            _workoutPlan.value = Resource.Loading()
+            val response = repository.generatePlan(
+                profile = profile,
+                type = "workout",
+                duration = "1 Week"
+            )
             _workoutPlan.value = response
         }
     }
 
+    fun clearDietPlan() {
+        _dietPlan.value = null
+    }
+
+    fun clearWorkoutPlan() {
+        _workoutPlan.value = null
+    }
+
     fun updateProfile(profile: UserProfile) {
         viewModelScope.launch {
-            repository.saveUserProfile(profile)
+            try {
+                repository.saveUserProfile(profile)
+            } catch (e: Exception) {
+                _errorState.value = "Failed to update profile"
+            }
         }
     }
 
@@ -176,17 +296,37 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
         _isChatLoading.value = true
         
         viewModelScope.launch {
-            val response = repository.chatWithBot(BuildConfig.API_KEY, message)
+            val response = repository.chatWithBot(message)
             _isChatLoading.value = false
-            _chatMessages.add(ChatMessage(response ?: "Sorry, I couldn't process that. Please try again.", isBot = true))
+            when (response) {
+                is Resource.Success -> {
+                    _chatMessages.add(ChatMessage(response.data ?: "No response", isBot = true))
+                }
+                is Resource.Error -> {
+                    _chatMessages.add(ChatMessage("Error: ${response.message}", isBot = true))
+                }
+                else -> {}
+            }
         }
     }
 
-    fun scanImage(base64Image: String, onResult: (String) -> Unit) {
+    fun scanImage(base64Image: String, isBarcode: Boolean = false, onResult: (Resource<String>) -> Unit) {
         viewModelScope.launch {
-            val response = repository.scanFood(BuildConfig.API_KEY, base64Image)
-            onResult(response ?: "Could not analyze image.")
+            val response = repository.scanFood(base64Image, isBarcode)
+            onResult(response)
         }
+    }
+
+    fun getProductByBarcode(barcode: String, onResult: (Resource<String>) -> Unit) {
+        viewModelScope.launch {
+            onResult(Resource.Loading())
+            val response = repository.getProductByBarcode(barcode)
+            onResult(response)
+        }
+    }
+
+    fun clearError() {
+        _errorState.value = null
     }
 }
 

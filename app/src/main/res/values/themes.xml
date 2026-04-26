@@ -1,4 +1,3 @@
 <resources>
-
-    <style name="Theme.NutriAI" parent="Theme.MaterialComponents.Light" />
+    <style name="Theme.NutriAI" parent="Theme.Material3.DayNight.NoActionBar" />
 </resources>

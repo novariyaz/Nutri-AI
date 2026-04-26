@@ -115,13 +115,21 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
                 )
 
                 Button(
-                    onClick = onLoginSuccess,
+                    onClick = {
+                        if (email.isNotBlank() && password.isNotBlank()) {
+                            onLoginSuccess()
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
                         .scale(scale),
                     interactionSource = interactionSource,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent
+                    ),
+                    enabled = email.isNotBlank() && password.isNotBlank(),
                     contentPadding = PaddingValues(),
                     shape = RoundedCornerShape(16.dp)
                 ) {
@@ -129,15 +137,17 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(GradientStart, GradientEnd)
-                                )
+                                brush = if (email.isNotBlank() && password.isNotBlank()) {
+                                    Brush.linearGradient(colors = listOf(GradientStart, GradientEnd))
+                                } else {
+                                    Brush.linearGradient(colors = listOf(CardBackground, CardBackground))
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "Sign In",
-                            color = Color.White,
+                            color = if (email.isNotBlank() && password.isNotBlank()) Color.White else TextSecondary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -148,7 +158,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        TextButton(onClick = { /* TODO */ }) {
+        TextButton(onClick = onLoginSuccess) {
             Text(
                 text = "Don't have an account? Sign Up",
                 color = TextSecondary,

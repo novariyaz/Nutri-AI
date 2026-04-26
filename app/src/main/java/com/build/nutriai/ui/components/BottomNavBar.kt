@@ -1,8 +1,7 @@
 package com.build.nutriai.ui.components
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -11,8 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -28,46 +27,61 @@ fun BottomNavBar(navController: NavController) {
     val items = listOf(
         NavigationItem.Home,
         NavigationItem.Diet,
+        NavigationItem.Insights,
         NavigationItem.Scan,
         NavigationItem.Workout,
         NavigationItem.Chat
     )
 
-    if (currentRoute == Screen.Login.route) return
+    if (currentRoute == Screen.Login.route || currentRoute == Screen.Onboarding.route) return
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        color = CardBackground,
-        shape = RoundedCornerShape(24.dp),
-        tonalElevation = 8.dp
+            .padding(16.dp)
+            .shadow(
+                elevation = 16.dp,
+                shape = RoundedCornerShape(24.dp),
+                spotColor = PrimaryPurple,
+                ambientColor = PrimaryPurple
+            )
+            .border(
+                width = 2.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        AccentPurple,
+                        PrimaryPurple.copy(alpha = 0.5f),
+                        AccentPurple
+                    )
+                ),
+                shape = RoundedCornerShape(24.dp)
+            ),
+        color = CardBackground.copy(alpha = 0.95f),
+        shape = RoundedCornerShape(24.dp)
     ) {
         Row(
             modifier = Modifier
-                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .padding(horizontal = 4.dp, vertical = 8.dp)
                 .fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { item ->
-                if (item == NavigationItem.Scan) {
-                    ScanButton(onClick = { navController.navigate(item.screen.route) })
-                } else {
-                    NavItem(
-                        item = item,
-                        isSelected = currentRoute == item.screen.route,
-                        onClick = {
-                            if (currentRoute != item.screen.route) {
-                                navController.navigate(item.screen.route) {
-                                    popUpTo(Screen.Home.route) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
+                NavItem(
+                    item = item,
+                    isSelected = currentRoute == item.screen.route,
+                    onClick = {
+                        if (currentRoute != item.screen.route) {
+                            navController.navigate(item.screen.route) {
+                                popUpTo(navController.graph.startDestinationId) {
+                                    saveState = true
                                 }
+                                launchSingleTop = true
+                                restoreState = true
                             }
                         }
-                    )
-                }
+                    }
+                )
             }
         }
     }
@@ -79,31 +93,9 @@ fun NavItem(item: NavigationItem, isSelected: Boolean, onClick: () -> Unit) {
         Icon(
             imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
             contentDescription = null,
-            tint = if (isSelected) PrimaryPurple else TextSecondary,
+            tint = if (isSelected) AccentPurple else TextSecondary,
             modifier = Modifier.size(24.dp)
         )
-    }
-}
-
-@Composable
-fun ScanButton(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(56.dp)
-            .background(
-                brush = Brush.linearGradient(listOf(GradientStart, GradientEnd)),
-                shape = CircleShape
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        IconButton(onClick = onClick) {
-            Icon(
-                imageVector = Icons.Rounded.QrCodeScanner,
-                contentDescription = "Scan Food",
-                tint = Color.White,
-                modifier = Modifier.size(28.dp)
-            )
-        }
     }
 }
 
@@ -114,6 +106,7 @@ sealed class NavigationItem(
 ) {
     object Home : NavigationItem(Screen.Home, Icons.Rounded.Home, Icons.Rounded.Home)
     object Diet : NavigationItem(Screen.Diet, Icons.Rounded.Restaurant, Icons.Rounded.Restaurant)
+    object Insights : NavigationItem(Screen.Insights, Icons.Rounded.AutoGraph, Icons.Rounded.AutoGraph)
     object Scan : NavigationItem(Screen.Scan, Icons.Rounded.QrCodeScanner, Icons.Rounded.QrCodeScanner)
     object Workout : NavigationItem(Screen.Workout, Icons.Rounded.FitnessCenter, Icons.Rounded.FitnessCenter)
     object Chat : NavigationItem(Screen.Chat, Icons.Rounded.ChatBubble, Icons.Rounded.ChatBubble)

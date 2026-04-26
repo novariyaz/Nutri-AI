@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.build.nutriai.data.local.entity.UserProfile
@@ -79,7 +81,9 @@ fun OnboardingScreen(
         }
 
         val isNextEnabled = when (pagerState.currentPage) {
-            0 -> userProfile.gender.isNotEmpty() && userProfile.age > 0 && userProfile.height > 0 && userProfile.weight > 0
+            0 -> {
+                userProfile.name.isNotBlank() && userProfile.gender.isNotEmpty() && userProfile.age > 0 && userProfile.height > 0 && userProfile.weight > 0
+            }
             1 -> userProfile.goal.isNotEmpty() && userProfile.targetWeight > 0
             2 -> userProfile.activityLevel.isNotEmpty()
             3 -> userProfile.workoutDaysPerWeek > 0
@@ -155,12 +159,25 @@ fun Step1(profile: UserProfile, onUpdate: (UserProfile) -> Unit) {
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        
+
+        NutriAITextField(
+            value = profile.name,
+            onValueChange = { onUpdate(profile.copy(name = it)) },
+            label = "Name",
+            leadingIcon = Icons.Rounded.Person
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         NutriAITextField(
             value = if (profile.age > 0) profile.age.toString() else "",
-            onValueChange = { onUpdate(profile.copy(age = it.toIntOrNull() ?: 0)) },
+            onValueChange = { 
+                val age = it.filter { char -> char.isDigit() }.toIntOrNull() ?: 0
+                onUpdate(profile.copy(age = age)) 
+            },
             label = "Age",
-            leadingIcon = Icons.Rounded.Cake
+            leadingIcon = Icons.Rounded.Cake,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
         
         Spacer(modifier = Modifier.height(16.dp))
@@ -169,17 +186,25 @@ fun Step1(profile: UserProfile, onUpdate: (UserProfile) -> Unit) {
             Box(modifier = Modifier.weight(1f)) {
                 NutriAITextField(
                     value = if (profile.height > 0) profile.height.toString() else "",
-                    onValueChange = { onUpdate(profile.copy(height = it.toFloatOrNull() ?: 0f)) },
+                    onValueChange = { 
+                        val height = it.filter { char -> char.isDigit() || char == '.' }.toFloatOrNull() ?: 0f
+                        onUpdate(profile.copy(height = height)) 
+                    },
                     label = "Height (cm)",
-                    leadingIcon = Icons.Rounded.Height
+                    leadingIcon = Icons.Rounded.Height,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             }
             Box(modifier = Modifier.weight(1f)) {
                 NutriAITextField(
                     value = if (profile.weight > 0) profile.weight.toString() else "",
-                    onValueChange = { onUpdate(profile.copy(weight = it.toFloatOrNull() ?: 0f)) },
+                    onValueChange = { 
+                        val weight = it.filter { char -> char.isDigit() || char == '.' }.toFloatOrNull() ?: 0f
+                        onUpdate(profile.copy(weight = weight)) 
+                    },
                     label = "Weight (kg)",
-                    leadingIcon = Icons.Rounded.Scale
+                    leadingIcon = Icons.Rounded.Scale,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             }
         }
@@ -211,7 +236,7 @@ fun Step2(profile: UserProfile, onUpdate: (UserProfile) -> Unit) {
 
         GoalItem("Weight Loss", "Lose body fat and get leaner", Icons.AutoMirrored.Rounded.TrendingDown, profile.goal == "Weight Loss") { onUpdate(profile.copy(goal = "Weight Loss")) }
         Spacer(modifier = Modifier.height(16.dp))
-        GoalItem("Maintain", "Keep current weight and optimize health", Icons.AutoMirrored.Rounded.TrendingFlat, profile.goal == "Maintain") { onUpdate(profile.copy(goal = "Maintain")) }
+        GoalItem("Maintain Weight", "Keep current weight and optimize health", Icons.AutoMirrored.Rounded.TrendingFlat, profile.goal == "Maintain Weight") { onUpdate(profile.copy(goal = "Maintain Weight")) }
         Spacer(modifier = Modifier.height(16.dp))
         GoalItem("Weight Gain", "Build muscle and increase mass", Icons.AutoMirrored.Rounded.TrendingUp, profile.goal == "Weight Gain") { onUpdate(profile.copy(goal = "Weight Gain")) }
         
@@ -220,7 +245,8 @@ fun Step2(profile: UserProfile, onUpdate: (UserProfile) -> Unit) {
             value = if (profile.targetWeight > 0) profile.targetWeight.toString() else "",
             onValueChange = { onUpdate(profile.copy(targetWeight = it.toFloatOrNull() ?: 0f)) },
             label = "Target Weight (kg)",
-            leadingIcon = Icons.Rounded.AdsClick
+            leadingIcon = Icons.Rounded.AdsClick,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
     }
 }
@@ -261,17 +287,17 @@ fun Step3(profile: UserProfile, onUpdate: (UserProfile) -> Unit) {
         Spacer(modifier = Modifier.height(40.dp))
 
         Text("Activity Level", color = TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 12.dp))
-        val levels = listOf("Sedentary", "Light", "Moderate", "Active", "Very Active")
+        val levels = listOf("Sedentary", "Lightly Active", "Moderately Active", "Very Active", "Extra Active")
         levels.forEach { level ->
             SelectableChip(level, profile.activityLevel == level) { onUpdate(profile.copy(activityLevel = level)) }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Text("Dietary Preference", color = TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 12.dp))
-        val diets = listOf("None", "Vegetarian", "Vegan", "Keto", "Paleo")
-        diets.forEach { diet ->
-            SelectableChip(diet, profile.dietaryPreference == diet) { onUpdate(profile.copy(dietaryPreference = diet)) }
+        Text("Experience Level", color = TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 12.dp))
+        val experiences = listOf("Beginner", "Intermediate", "Advanced")
+        experiences.forEach { exp ->
+            SelectableChip(exp, profile.experienceLevel == exp) { onUpdate(profile.copy(experienceLevel = exp)) }
         }
     }
 }

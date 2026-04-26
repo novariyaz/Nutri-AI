@@ -18,50 +18,120 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import com.build.nutriai.util.SoundManager
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.build.nutriai.ui.theme.*
 
+import com.build.nutriai.util.Resource
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutScreen(
-    planText: String?,
+    planResource: Resource<String>?,
     onGenerate: () -> Unit
 ) {
-    val planExists = planText != null
+    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(DarkBackground)
-            .padding(horizontal = 20.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp, bottom = 24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Workout",
-                color = TextPrimary,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
+    LaunchedEffect(planResource) {
+        if (planResource is Resource.Success) {
+            SoundManager.playAiDone(context)
         }
+    }
 
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(imageVector = Icons.Rounded.FitnessCenter, contentDescription = null, tint = PrimaryPurple)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "Workout Plan",
+                            color = TextPrimary,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = DarkBackground
+                )
+            )
+        },
+        containerColor = DarkBackground
+    ) { innerPadding ->
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.fillMaxSize()
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 16.dp,
+                bottom = 100.dp
+            ),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
         ) {
             item { WeeklyWorkoutHeader(onGenerate) }
-            if (planExists) {
-                item { AIWorkoutResult(planText) }
-            } else {
-                item { EmptyWorkoutPlaceholder() }
+            
+            when (planResource) {
+                is Resource.Success -> {
+                    item { AIWorkoutResult(planResource.data ?: "") }
+                }
+                is Resource.Error -> {
+                    item { WorkoutErrorCard(planResource.message ?: "Unknown Error") }
+                }
+                is Resource.Loading -> {
+                    item { WorkoutLoadingCard() }
+                }
+                null -> {
+                    item { EmptyWorkoutPlaceholder() }
+                }
             }
-            item { Spacer(modifier = Modifier.height(100.dp)) }
+        }
+    }
+}
+
+@Composable
+fun WorkoutLoadingCard() {
+    Surface(
+        color = CardBackground,
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            CircularProgressIndicator(color = PrimaryPurple)
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(text = "AI is designing your routine...", color = TextSecondary, fontSize = 14.sp)
+        }
+    }
+}
+
+@Composable
+fun WorkoutErrorCard(message: String) {
+    Surface(
+        color = WarningOrange.copy(alpha = 0.1f),
+        shape = RoundedCornerShape(24.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, WarningOrange.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(imageVector = Icons.Rounded.Error, contentDescription = null, tint = WarningOrange)
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(text = message, color = TextPrimary, fontSize = 14.sp)
         }
     }
 }
@@ -103,6 +173,8 @@ fun EmptyWorkoutPlaceholder() {
 
 @Composable
 fun WeeklyWorkoutHeader(onGenerate: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -115,7 +187,11 @@ fun WeeklyWorkoutHeader(onGenerate: () -> Unit) {
             fontWeight = FontWeight.Bold
         )
         IconButton(
-            onClick = onGenerate,
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                SoundManager.playClick(context)
+                onGenerate()
+            },
             modifier = Modifier
                 .size(36.dp)
                 .background(PrimaryPurple, RoundedCornerShape(10.dp))
@@ -275,6 +351,6 @@ data class Exercise(
 @Composable
 fun WorkoutScreenPreview() {
     NutriAITheme {
-        WorkoutScreen(planText = "Push ups: 3 sets", onGenerate = {})
+        WorkoutScreen(planResource = Resource.Success("Push ups: 3 sets"), onGenerate = {})
     }
 }

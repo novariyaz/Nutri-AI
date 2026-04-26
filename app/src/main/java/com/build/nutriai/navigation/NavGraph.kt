@@ -2,11 +2,11 @@ package com.build.nutriai.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.build.nutriai.data.local.entity.UserProfile
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +20,8 @@ import com.build.nutriai.ui.profile.ProfileScreen
 import com.build.nutriai.ui.chat.ChatScreen
 import com.build.nutriai.ui.scan.ScanScreen
 import com.build.nutriai.ui.onboarding.OnboardingScreen
+import com.build.nutriai.ui.splash.SplashScreen
+import com.build.nutriai.ui.insights.InsightsScreen
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -30,18 +32,23 @@ fun NavGraph(
     navController: NavHostController,
     mainViewModel: MainViewModel
 ) {
-    val userProfile by mainViewModel.userProfile.collectAsState()
-    val dailyLog by mainViewModel.todayLog.collectAsState()
+    val userProfile by mainViewModel.userProfile.collectAsStateWithLifecycle()
+    val dailyLog by mainViewModel.todayLog.collectAsStateWithLifecycle()
+    val insights by mainViewModel.insights.collectAsStateWithLifecycle()
     val chatMessages = mainViewModel.chatMessages
-    val isChatLoading by mainViewModel.isChatLoading.collectAsState()
-    val isLoggedIn by mainViewModel.isLoggedIn.collectAsState()
-    var scanResult by remember { mutableStateOf<String?>(null) }
+    val isChatLoading by mainViewModel.isChatLoading.collectAsStateWithLifecycle()
+    val isLoggedIn by mainViewModel.isLoggedIn.collectAsStateWithLifecycle()
+    val dailyTasks by mainViewModel.dailyTasks.collectAsStateWithLifecycle()
+    val completedTask by mainViewModel.completedTask.collectAsStateWithLifecycle(initialValue = null)
 
     LaunchedEffect(isLoggedIn, userProfile) {
-        if (isLoggedIn == true) {
+        if (isLoggedIn == true && userProfile != null) {
             val startRoute = if (userProfile?.age == 0) Screen.Onboarding.route else Screen.Home.route
-            navController.navigate(startRoute) {
-                popUpTo(Screen.Login.route) { inclusive = true }
+            val currentRoute = navController.currentDestination?.route
+            if (currentRoute == Screen.Splash.route || currentRoute == Screen.Login.route) {
+                navController.navigate(startRoute) {
+                    popUpTo(currentRoute!!) { inclusive = true }
+                }
             }
         }
     }
@@ -52,7 +59,7 @@ fun NavGraph(
 
     NavHost(
         navController = navController,
-        startDestination = Screen.Login.route,
+        startDestination = Screen.Splash.route,
         enterTransition = {
             slideIntoContainer(
                 AnimatedContentTransitionScope.SlideDirection.Start,
@@ -78,6 +85,23 @@ fun NavGraph(
             ) + fadeOut(animationSpec = tween(400))
         }
     ) {
+        composable(Screen.Splash.route) {
+            SplashScreen(
+                onNext = {
+                    val target = if (isLoggedIn == true) {
+                        if (userProfile?.age == 0) Screen.Onboarding.route else Screen.Home.route
+                    } else {
+                        if (isLoggedIn == false) Screen.Login.route else Screen.Splash.route // Wait if still null
+                    }
+                    
+                    if (target != Screen.Splash.route) {
+                        navController.navigate(target) {
+                            popUpTo(Screen.Splash.route) { inclusive = true }
+                        }
+                    }
+                }
+            )
+        }
         composable(Screen.Login.route) {
             LoginScreen(
                 onLoginSuccess = {
@@ -96,20 +120,36 @@ fun NavGraph(
             )
         }
         composable(Screen.Home.route) {
-            HomeScreen(userProfile = userProfile ?: UserProfile(), dailyLog = dailyLog)
+            HomeScreen(
+                userProfile = userProfile ?: UserProfile(),
+                dailyLog = dailyLog,
+                dailyTasks = dailyTasks,
+                onAddWater = { mainViewModel.addWater(it) },
+                onProfileClick = { navController.navigate(Screen.Profile.route) },
+                completedTask = completedTask,
+                onPopupDismissed = { mainViewModel.clearCompletedTask() }
+            )
         }
         composable(Screen.Diet.route) {
-            val dietPlan by mainViewModel.dietPlan.collectAsState()
+            val dietPlanResource by mainViewModel.dietPlan.collectAsStateWithLifecycle()
             DietScreen(
-                planText = dietPlan,
-                onGenerate = { mainViewModel.generateDietPlan() }
+                planResource = dietPlanResource,
+                onGenerate = { duration, foodType, budget -> 
+                    mainViewModel.generateDietPlan(duration, foodType, budget) 
+                }
             )
         }
         composable(Screen.Workout.route) {
-            val workoutPlan by mainViewModel.workoutPlan.collectAsState()
+            val workoutPlanResource by mainViewModel.workoutPlan.collectAsStateWithLifecycle()
             WorkoutScreen(
-                planText = workoutPlan,
+                planResource = workoutPlanResource,
                 onGenerate = { mainViewModel.generateWorkoutPlan() }
+            )
+        }
+        composable(Screen.Insights.route) {
+            InsightsScreen(
+                insightsResource = insights,
+                onGenerate = { mainViewModel.generateInsights() }
             )
         }
         composable(Screen.Profile.route) {
@@ -127,14 +167,18 @@ fun NavGraph(
         }
         composable(Screen.Scan.route) {
             ScanScreen(
-                onScan = { mainViewModel.scanImage(it) { res -> scanResult = res } },
+                onScan = { base64, isBarcode, callback -> 
+                    mainViewModel.scanImage(base64, isBarcode) { res -> callback(res) }
+                },
+                onBarcodeScan = { barcode, callback ->
+                    mainViewModel.getProductByBarcode(barcode) { res -> callback(res) }
+                },
                 onLogMeal = { cal, pro, carb, fat ->
                     mainViewModel.logMeal(cal, pro, carb, fat)
                     navController.navigate(Screen.Home.route) {
                         popUpTo(Screen.Home.route) { inclusive = true }
                     }
-                },
-                resultText = scanResult
+                }
             )
         }
     }

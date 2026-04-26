@@ -11,5 +11,6 @@ data class DailyLog(
     val proteinConsumed: Int = 0,
     val carbsConsumed: Int = 0,
     val fatConsumed: Int = 0,
-    val fiberConsumed: Int = 0
+    val fiberConsumed: Int = 0,
+    val waterIntakeMl: Int = 0
 )
