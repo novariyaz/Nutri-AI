@@ -21,33 +21,46 @@ class NutriRepository(
     private val foodApi: FoodApiService
 ) {
     private var apiKey: String = ""
+    private var lastWorkingPath: String? = null
 
     fun setApiKeys(primary: String, backup: String = "") {
         this.apiKey = primary
     }
 
     private suspend fun <T> withRetry(block: suspend (String) -> Resource<T>): Resource<T> {
-        // Absolute fallback list covering all major free model paths
-        val possiblePaths = listOf(
+        // 1. Try the last known working path first to save quota/time
+        lastWorkingPath?.let { path ->
+            val result = block(path)
+            if (result is Resource.Success) return result
+            // If it's a rate limit (429), stop immediately
+            if (result is Resource.Error && result.message?.contains("429") == true) return result
+        }
+
+        // 2. Full search if lastWorkingPath fails or is null
+        val freeModels = listOf(
+            "v1beta/models/gemini-2.0-flash:generateContent",
+            "v1/models/gemini-2.0-flash:generateContent",
             "v1beta/models/gemini-1.5-flash:generateContent",
-            "v1/models/gemini-1.5-flash:generateContent",
-            "v1beta/models/gemini-pro:generateContent",
-            "v1/models/gemini-pro:generateContent"
+            "v1/models/gemini-1.5-flash:generateContent"
         )
 
         var finalError: Resource.Error<T>? = null
 
-        for (path in possiblePaths) {
-            val result = block(path)
-            if (result is Resource.Success) return result
-            
-            // If it's a rate limit, the model is found but we're too fast, so return it
-            if (result is Resource.Error && result.message?.contains("429") == true) return result
-            
-            finalError = result as? Resource.Error<T>
+        for (modelPath in freeModels) {
+            if (modelPath == lastWorkingPath) continue
+
+            val result = block(modelPath)
+            if (result is Resource.Success) {
+                lastWorkingPath = modelPath
+                return result
+            }
+            if (result is Resource.Error) {
+                if (result.message?.contains("429") == true) return result
+                finalError = result
+            }
         }
 
-        return finalError ?: Resource.Error("AI Connection Failed: Ensure your project is active in Google AI Studio.")
+        return finalError ?: Resource.Error("AI Connection Failed: Model not found.")
     }
 
     fun getUserProfile(): Flow<UserProfile?> = userDao.getUserProfile()
@@ -104,38 +117,36 @@ class NutriRepository(
         tasks.forEach { userDao.saveDailyTask(it) }
     }
 
-    suspend fun chatWithBot(message: String): Resource<String> = withRetry { modelPath ->
+    suspend fun chatWithBot(message: String): Resource<String> = withRetry { path ->
         val systemPrompt = "You are NutriAI, a friendly and expert nutrition and fitness assistant. Provide helpful, accurate, and encouraging advice. Use emojis and Markdown formatting for clarity."
         val request = GeminiRequest(
-            contents = listOf(
-                Content(parts = listOf(Part(text = "$systemPrompt\n\nUser: $message")))
-            )
+            contents = listOf(Content(parts = listOf(Part(text = "$systemPrompt\n\nUser: $message"))))
         )
         try {
-            val response = geminiApi.generateContent(modelPath, apiKey, request)
+            val response = geminiApi.generateContent(path, apiKey, request)
             if (response.isSuccessful) {
                 val text = response.body()?.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
                 if (text != null) Resource.Success(text)
                 else Resource.Error("AI response was empty.")
             } else {
-                val errorMsg = when(response.code()) {
-                    404 -> "Model not found: $modelPath"
-                    429 -> "Rate limit reached! 🚦"
-                    403 -> "403 Permission Denied: Ensure your API key is created INSIDE the 'Nutri AI Project' where Gemini is enabled."
+                val msg = when(response.code()) {
+                    404 -> "404: Not Found ($path)"
+                    429 -> "Rate limit reached! 🚦 Please wait a minute."
+                    403 -> "403: API Key restricted."
                     else -> "Error (${response.code()})"
                 }
-                Resource.Error(errorMsg)
+                Resource.Error(msg)
             }
         } catch (e: Exception) {
             Resource.Error("Connection error")
         }
     }
 
-    suspend fun scanFood(base64Image: String, isBarcode: Boolean = false): Resource<String> = withRetry { modelPath ->
+    suspend fun scanFood(base64Image: String, isBarcode: Boolean = false): Resource<String> = withRetry { path ->
         val prompt = if (isBarcode) {
-            "Identify the product from this barcode or packaging. Return ONLY a JSON object with keys: name, calories, protein, carbs, fat, fiber. Use numbers for values."
+            "Identify the product from this barcode. Return ONLY JSON object with keys: name, calories, protein, carbs, fat, fiber."
         } else {
-            "Identify the food in this image. Return ONLY a JSON object with keys: name, calories, protein, carbs, fat, fiber. Use numbers for values."
+            "Identify the food in this image. Return ONLY JSON object with keys: name, calories, protein, carbs, fat, fiber."
         }
         val request = GeminiRequest(
             contents = listOf(
@@ -148,7 +159,7 @@ class NutriRepository(
             )
         )
         try {
-            val response = geminiApi.generateContent(modelPath, apiKey, request)
+            val response = geminiApi.generateContent(path, apiKey, request)
             if (response.isSuccessful) {
                 val text = response.body()?.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
                 if (text != null) Resource.Success(text)
@@ -161,7 +172,7 @@ class NutriRepository(
         }
     }
 
-    suspend fun generateInsights(profile: UserProfile, logs: List<DailyLog>): Resource<String> = withRetry { modelPath ->
+    suspend fun generateInsights(profile: UserProfile, logs: List<DailyLog>): Resource<String> = withRetry { path ->
         val logsSummary = logs.takeLast(7).joinToString("\n") { log ->
             "Date: ${log.date}, Calories: ${log.caloriesConsumed}, P: ${log.proteinConsumed}g, C: ${log.carbsConsumed}g, F: ${log.fatConsumed}g, Water: ${log.waterIntakeMl}ml"
         }
@@ -178,7 +189,7 @@ class NutriRepository(
             contents = listOf(Content(parts = listOf(Part(text = prompt))))
         )
         try {
-            val response = geminiApi.generateContent(modelPath, apiKey, request)
+            val response = geminiApi.generateContent(path, apiKey, request)
             if (response.isSuccessful) {
                 val text = response.body()?.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
                 if (text != null) Resource.Success(text)
@@ -197,7 +208,7 @@ class NutriRepository(
         duration: String = "1 week",
         foodType: String = "Mixed",
         budget: String = "Standard"
-    ): Resource<String> = withRetry { modelPath ->
+    ): Resource<String> = withRetry { path ->
         val prompt = if (type == "diet") {
             "Generate a $duration diet plan for a ${profile.weight}kg user with a goal of ${profile.goal}. Budget: $budget. Format: Markdown."
         } else {
@@ -208,7 +219,7 @@ class NutriRepository(
             contents = listOf(Content(parts = listOf(Part(text = prompt))))
         )
         try {
-            val response = geminiApi.generateContent(modelPath, apiKey, request)
+            val response = geminiApi.generateContent(path, apiKey, request)
             if (response.isSuccessful) {
                 val text = response.body()?.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
                 if (text != null) Resource.Success(text)

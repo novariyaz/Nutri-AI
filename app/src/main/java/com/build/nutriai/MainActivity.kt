@@ -38,6 +38,8 @@ import com.build.nutriai.ui.theme.NutriAITheme
 import com.build.nutriai.viewmodel.MainViewModel
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 
@@ -66,8 +68,16 @@ class MainActivity : ComponentActivity() {
             NutriDatabase::class.java, "nutri-db"
         ).fallbackToDestructiveMigration(true).build()
 
+        val logging = HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BODY
+        }
+        val client = OkHttpClient.Builder()
+            .addInterceptor(logging)
+            .build()
+
         val retrofit = Retrofit.Builder()
             .baseUrl("https://generativelanguage.googleapis.com/")
+            .client(client)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
         

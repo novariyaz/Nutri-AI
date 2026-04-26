@@ -79,7 +79,7 @@ fun WorkoutScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            item { WeeklyWorkoutHeader(onGenerate) }
+            item { WeeklyWorkoutHeader(onGenerate, isLoading = planResource is Resource.Loading) }
             
             when (planResource) {
                 is Resource.Success -> {
@@ -172,7 +172,7 @@ fun EmptyWorkoutPlaceholder() {
 }
 
 @Composable
-fun WeeklyWorkoutHeader(onGenerate: () -> Unit) {
+fun WeeklyWorkoutHeader(onGenerate: () -> Unit, isLoading: Boolean = false) {
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     Row(
@@ -188,15 +188,29 @@ fun WeeklyWorkoutHeader(onGenerate: () -> Unit) {
         )
         IconButton(
             onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                SoundManager.playClick(context)
-                onGenerate()
+                if (!isLoading) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    SoundManager.playClick(context)
+                    onGenerate()
+                }
             },
+            enabled = !isLoading,
             modifier = Modifier
                 .size(36.dp)
-                .background(PrimaryPurple, RoundedCornerShape(10.dp))
+                .background(
+                    if (isLoading) PrimaryPurple.copy(alpha = 0.5f) else PrimaryPurple, 
+                    RoundedCornerShape(10.dp)
+                )
         ) {
-            Icon(imageVector = Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Icon(imageVector = Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }

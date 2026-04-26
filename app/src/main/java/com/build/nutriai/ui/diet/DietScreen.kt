@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -357,12 +358,17 @@ fun CustomizePlanCard(
 
             Button(
                 onClick = onGenerate,
+                enabled = !isLoading, // Prevent multiple clicks while loading
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    .scale(scale),
+                    .scale(scale)
+                    .alpha(if (isLoading) 0.6f else 1f),
                 interactionSource = interactionSource,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent
+                ),
                 contentPadding = PaddingValues(),
                 shape = RoundedCornerShape(12.dp)
             ) {

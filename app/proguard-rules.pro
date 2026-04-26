@@ -1,21 +1,18 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# NutriAI Security Rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Protect Gemini API entities from being stripped or broken by obfuscation
+-keep class com.build.nutriai.data.remote.model.** { *; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Protect Room Database entities
+-keep class com.build.nutriai.data.local.entity.** { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep your BuildConfig class (contains your API keys) but allow it to be obfuscated
+# if needed, though usually, we just protect the usage sites.
+-keepclassmembers class com.build.nutriai.BuildConfig {
+    public static final java.lang.String API_KEY;
+}
+
+# General optimizations
+-optimizationpasses 5
+-allowaccessmodification
+-dontpreverify

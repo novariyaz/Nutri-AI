@@ -12,9 +12,4 @@ interface GeminiApiService {
         @Query("key") apiKey: String,
         @Body request: GeminiRequest
     ): Response<GeminiResponse>
-
-    @GET("v1beta/models")
-    suspend fun listModels(
-        @Query("key") apiKey: String
-    ): Response<okhttp3.ResponseBody>
 }
