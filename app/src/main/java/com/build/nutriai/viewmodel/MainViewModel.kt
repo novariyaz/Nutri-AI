@@ -45,6 +45,7 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
 
     private val _insights = MutableStateFlow<Resource<String>?>(null)
     val insights: StateFlow<Resource<String>?> = _insights
+
     val todayLog: StateFlow<DailyLog> = repository.getTodayLog()
         .map { it ?: DailyLog(LocalDate.now().toString()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DailyLog(LocalDate.now().toString()))
@@ -56,7 +57,7 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
     val isLoggedIn: StateFlow<Boolean?> = _isLoggedIn
 
     init {
-        _chatMessages.add(ChatMessage("Welcome back! I've just updated your personalized health insights. Ready to hit your goals? 🎯", isBot = true))
+        _chatMessages.add(ChatMessage("Hello! I'm NutriBot. I've analyzed your stats—let's crush your goals! 💪", isBot = true))
         observeDataChanges()
     }
 
@@ -112,26 +113,13 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
         _isChatLoading.value = true
         
         viewModelScope.launch {
-            val delayTime = if (message.length > 20) 1200L else 700L
-            delay(delayTime)
-            
-            val offlineResponse = KnowledgeBase.getOfflineResponse(message, nutritionState.value)
-            
-            if (offlineResponse != null) {
-                _chatMessages.add(ChatMessage(offlineResponse.first, isBot = true, reason = offlineResponse.second))
-                _isChatLoading.value = false
-            } else {
-                val response = repository.chatWithBot(message, nutritionState.value)
-                _isChatLoading.value = false
-                when (response) {
-                    is Resource.Success -> {
-                        _chatMessages.add(ChatMessage(response.data ?: "Processing...", isBot = true))
-                    }
-                    is Resource.Error -> {
-                        _chatMessages.add(ChatMessage("Optimizing systems. Keep going! 💪", isBot = true))
-                    }
-                    else -> {}
-                }
+            delay(800) // Fake AI delay
+            val response = repository.chatWithBot(message, nutritionState.value)
+            _isChatLoading.value = false
+            when (response) {
+                is Resource.Success -> _chatMessages.add(ChatMessage(response.data ?: "", isBot = true))
+                is Resource.Error -> _chatMessages.add(ChatMessage("Error: ${response.message}", isBot = true))
+                else -> {}
             }
         }
     }
@@ -148,7 +136,7 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
                 )
                 repository.saveDailyLog(updatedLog)
             } catch (e: Exception) {
-                _errorState.value = "Failed to update log"
+                _errorState.value = "Failed to log meal"
             }
         }
     }
@@ -156,7 +144,7 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
     fun addWater(amountMl: Int) {
         viewModelScope.launch {
             repository.addWater(LocalDate.now().toString(), amountMl)
-            delay(100)
+            delay(150)
             checkTaskCompletion()
         }
     }
@@ -249,13 +237,7 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
         val profile = userProfile.value ?: return
         viewModelScope.launch {
             _dietPlan.value = Resource.Loading()
-            _dietPlan.value = repository.generatePlan(
-                profile = profile,
-                type = "diet",
-                duration = duration,
-                foodType = foodType,
-                budget = budget
-            )
+            _dietPlan.value = repository.generatePlan(profile, "diet", duration, foodType, budget)
         }
     }
 
@@ -263,10 +245,7 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
         val profile = userProfile.value ?: return
         viewModelScope.launch {
             _workoutPlan.value = Resource.Loading()
-            _workoutPlan.value = repository.generatePlan(
-                profile = profile,
-                type = "workout"
-            )
+            _workoutPlan.value = repository.generatePlan(profile, "workout")
         }
     }
 
@@ -288,5 +267,5 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
 data class ChatMessage(
     val text: String, 
     val isBot: Boolean,
-    val reason: String? = null // Explainability feature
+    val reason: String? = null
 )

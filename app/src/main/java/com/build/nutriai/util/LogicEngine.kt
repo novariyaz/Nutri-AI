@@ -51,57 +51,65 @@ object LogicEngine {
     }
 
     /**
-     * Offline Workout Generator based on Experience Level
+     * Offline Workout Generator based on Experience Level - Optimized for 6 days + 1 rest
      */
     fun generateWorkout(experience: String): String {
         return when (experience.lowercase()) {
             "beginner" -> """
-                🏋️ **PPL Routine (Push/Pull/Legs)**
+                🏋️ **6-Day PPL (Push/Pull/Legs) - Beginner Edition**
                 
-                **Day 1: Push (Chest, Shoulders, Triceps)**
-                - Bench Press: 3 x 8-12
-                - Overhead Press: 3 x 10
-                - Tricep Pushdowns: 3 x 12
+                **Day 1 & 4: Push (Chest, Shoulders, Triceps)**
+                - Bench Press: 3 x 10
+                - Overhead Press: 3 x 12
+                - Tricep Extensions: 3 x 15
                 
-                **Day 2: Pull (Back, Biceps)**
+                **Day 2 & 5: Pull (Back, Biceps)**
                 - Lat Pulldowns: 3 x 10
                 - Seated Rows: 3 x 10
                 - Bicep Curls: 3 x 12
                 
-                **Day 3: Legs**
+                **Day 3 & 6: Legs**
                 - Squats: 3 x 10
                 - Leg Press: 3 x 12
                 - Calf Raises: 3 x 15
                 
-                *Note: Rest 60-90s between sets. Add 2.5kg each week.*
+                **Day 7: Rest & Recovery** 🧘
+                
+                *Note: Rest 60s. Progress by 1 rep each session.*
             """.trimIndent()
             
             "intermediate" -> """
-                🔥 **Upper/Lower Split**
+                🔥 **6-Day PPL (Push/Pull/Legs) - Intermediate**
                 
-                **Upper A:**
-                - Incline Bench: 4 x 8
+                **Day 1 & 4: Push (Heavy / Hypertrophy)**
+                - Incline DB Press: 4 x 8-10
+                - Lateral Raises: 4 x 15
+                - Skullcrushers: 3 x 12
+                
+                **Day 2 & 5: Pull (Width / Thickness)**
                 - Pull Ups: 3 x Max
-                - Lateral Raises: 3 x 15
+                - Barbell Rows: 4 x 8
+                - Face Pulls: 3 x 15
                 
-                **Lower A:**
+                **Day 3 & 6: Legs (Quad / Posterior)**
                 - Squats: 4 x 6-8
-                - Romanian Deadlift: 3 x 10
-                - Leg Extensions: 3 x 12
+                - Romanian Deadlift: 4 x 10
+                - Leg Curls: 3 x 12
+                
+                **Day 7: Rest & Recovery** 🛌
                 
                 *Focus on Progressive Overload.*
             """.trimIndent()
             
             else -> """
-                💪 **Bro Split (High Volume)**
+                💪 **6-Day Arnold Split - Elite**
                 
-                **Mon:** Chest & Triceps
-                **Tue:** Back & Biceps
-                **Wed:** Legs
-                **Thu:** Shoulders
-                **Fri:** Arms/Core
+                **Day 1 & 4:** Chest & Back
+                **Day 2 & 5:** Shoulders & Arms
+                **Day 3 & 6:** Legs
+                **Day 7:** Total Rest 🧘
                 
-                *Heavy compound movements followed by isolation.*
+                *High Volume, High Intensity. 2-0-2 Tempo.*
             """.trimIndent()
         }
     }

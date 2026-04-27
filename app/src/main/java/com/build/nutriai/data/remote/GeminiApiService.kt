@@ -8,7 +8,7 @@ import retrofit2.http.*
 interface GeminiApiService {
     @POST("{path}")
     suspend fun generateContent(
-        @Path("path", encoded = true) path: String,
+        @Path(value = "path", encoded = true) path: String,
         @Query("key") apiKey: String,
         @Body request: GeminiRequest
     ): Response<GeminiResponse>
