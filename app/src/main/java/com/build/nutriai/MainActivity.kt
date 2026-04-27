@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import android.Manifest
 import android.content.pm.PackageManager
@@ -33,6 +34,7 @@ import com.build.nutriai.data.remote.GeminiApiService
 import com.build.nutriai.data.repository.NutriRepository
 import androidx.navigation.compose.rememberNavController
 import com.build.nutriai.navigation.NavGraph
+import com.build.nutriai.navigation.Screen
 import com.build.nutriai.ui.components.BottomNavBar
 import com.build.nutriai.ui.theme.NutriAITheme
 import com.build.nutriai.viewmodel.MainViewModel
@@ -93,6 +95,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             NutriAITheme {
                 val navController = rememberNavController()
+                
                 val mainViewModel: MainViewModel = viewModel(
                     factory = object : androidx.lifecycle.ViewModelProvider.Factory {
                         @Suppress("UNCHECKED_CAST")

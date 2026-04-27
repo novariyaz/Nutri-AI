@@ -9,7 +9,7 @@ import com.build.nutriai.data.local.entity.DailyLog
 import com.build.nutriai.data.local.entity.DailyTask
 import com.build.nutriai.data.local.entity.UserProfile
 
-@Database(entities = [UserProfile::class, DailyLog::class, DailyTask::class], version = 5, exportSchema = false)
+@Database(entities = [UserProfile::class, DailyLog::class, DailyTask::class], version = 6, exportSchema = false)
 abstract class NutriDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
 

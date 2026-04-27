@@ -33,7 +33,7 @@ fun BottomNavBar(navController: NavController) {
         NavigationItem.Chat
     )
 
-    if (currentRoute == Screen.Login.route || currentRoute == Screen.Onboarding.route) return
+    if (currentRoute == Screen.Login.route || currentRoute == Screen.Onboarding.route || currentRoute == Screen.Splash.route) return
 
     Surface(
         modifier = Modifier

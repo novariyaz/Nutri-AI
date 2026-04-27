@@ -62,7 +62,8 @@ data class FoodAnalysis(
 fun ScanScreen(
     onScan: (String, Boolean, (Resource<String>) -> Unit) -> Unit,
     onBarcodeScan: (String, (Resource<String>) -> Unit) -> Unit,
-    onLogMeal: (Int, Int, Int, Int) -> Unit
+    onLogMeal: (Int, Int, Int, Int) -> Unit,
+    onNavigateToSearch: () -> Unit = {}
 ) {
     var resultText by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -267,6 +268,16 @@ fun ScanScreen(
             }
 
             item {
+                ScanActionButton(
+                    icon = Icons.Rounded.Search,
+                    label = "Search Manually (Offline)",
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = PrimaryPurple.copy(alpha = 0.2f),
+                    onClick = onNavigateToSearch
+                )
+            }
+
+            item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -293,6 +304,16 @@ fun ScanScreen(
                         }
                     )
                 }
+            }
+
+            item {
+                ScanActionButton(
+                    icon = Icons.Rounded.Search,
+                    label = "Search Manually (Offline)",
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = PrimaryPurple.copy(alpha = 0.2f),
+                    onClick = onNavigateToSearch
+                )
             }
 
             item {

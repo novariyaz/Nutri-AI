@@ -24,6 +24,5 @@ data class UserProfile(
     val fiberGoal: Int = 25,
     val streak: Int = 0,
     val lastLogDate: String = "",
-    val notificationMode: String = "balanced", // "gentle", "balanced", "aggressive"
-    val backupApiKey: String = ""
+    val notificationMode: String = "balanced" // "gentle", "balanced", "aggressive"
 )

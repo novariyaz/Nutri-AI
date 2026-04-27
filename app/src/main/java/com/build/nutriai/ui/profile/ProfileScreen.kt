@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -13,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -20,6 +22,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.build.nutriai.data.local.entity.UserProfile
 import com.build.nutriai.ui.components.NutriAITextField
 import com.build.nutriai.ui.theme.*
@@ -27,9 +30,11 @@ import com.build.nutriai.ui.theme.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
+    mainViewModel: com.build.nutriai.viewmodel.MainViewModel,
     userProfile: UserProfile,
     onUpdateProfile: (UserProfile) -> Unit
 ) {
+    val nutritionState by mainViewModel.nutritionState.collectAsStateWithLifecycle()
     var showEditDialog by remember { mutableStateOf(false) }
 
     if (showEditDialog) {
@@ -73,45 +78,36 @@ fun ProfileScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
+            item { 
+                RankProgressSection(nutritionState.xp, nutritionState.level)
+            }
             item { ProfileHeaderCard(userProfile, onEditClick = { showEditDialog = true }) }
             item { BodyMetricsSection(userProfile) }
             item { FitnessProfileSection(userProfile) }
-            item { ApiSettingsSection(userProfile, onUpdateProfile) }
             item { NotificationSettingsSection(userProfile, onUpdateProfile) }
         }
     }
 }
 
 @Composable
-fun ApiSettingsSection(profile: UserProfile, onUpdateProfile: (UserProfile) -> Unit) {
-    Column {
-        Text(text = "API SETTINGS", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        Surface(
-            color = CardBackground,
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.VpnKey, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(text = "Backup API Key", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = if (profile.backupApiKey.isBlank()) "None provided" else "••••••••••••${profile.backupApiKey.takeLast(4)}",
-                    color = TextSecondary,
-                    fontSize = 14.sp
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "Used automatically if the main key hits a limit or fails.",
-                    color = TextSecondary.copy(alpha = 0.6f),
-                    fontSize = 11.sp
-                )
+fun RankProgressSection(xp: Int, level: String) {
+    Surface(
+        color = CardBackground,
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Text("RANK: $level", color = PrimaryPurple, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text("$xp XP", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
+            Spacer(modifier = Modifier.height(12.dp))
+            LinearProgressIndicator(
+                progress = { (xp % 1000).toFloat() / 1000f },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                color = PrimaryPurple,
+                trackColor = InputBackground
+            )
         }
     }
 }
@@ -283,10 +279,11 @@ fun EditProfileDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 NutriAITextField(
-                    value = editedProfile.backupApiKey,
-                    onValueChange = { editedProfile = editedProfile.copy(backupApiKey = it) },
-                    label = "Backup API Key (Optional)",
-                    leadingIcon = Icons.Rounded.VpnKey
+                    value = editedProfile.targetWeight.toString(),
+                    onValueChange = { editedProfile = editedProfile.copy(targetWeight = it.toFloatOrNull() ?: 0f) },
+                    label = "Target Weight (kg)",
+                    leadingIcon = Icons.Rounded.AdsClick,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             }
         },
@@ -360,6 +357,6 @@ fun MetricItem(icon: ImageVector, label: String, value: String) {
 @Composable
 fun ProfileScreenPreview() {
     NutriAITheme {
-        ProfileScreen(userProfile = UserProfile(), onUpdateProfile = {})
+        // ProfileScreen(userProfile = UserProfile(), onUpdateProfile = {})
     }
 }

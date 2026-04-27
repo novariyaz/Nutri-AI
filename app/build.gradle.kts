@@ -29,9 +29,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val apiKey = localProps.getProperty("API_KEY") ?: "default_key"
-        val backupKey = localProps.getProperty("BACKUP_API_KEY") ?: ""
         buildConfigField("String", "API_KEY", "\"$apiKey\"")
-        buildConfigField("String", "BACKUP_API_KEY", "\"$backupKey\"")
     }
 
     buildTypes {

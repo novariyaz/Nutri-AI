@@ -3,6 +3,7 @@ package com.build.nutriai.ui.insights
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -69,6 +70,23 @@ fun InsightsScreen(
                 }
                 is Resource.Success -> {
                     val content = insightsResource.data ?: ""
+                    
+                    val nutrientAnalysis = if (content.contains("# Nutrient Analysis")) {
+                        content.substringAfter("# Nutrient Analysis").substringBefore("# Smart Grocery List").trim()
+                    } else if (content.contains("Nutrient Analysis")) {
+                         content.substringAfter("Nutrient Analysis").substringBefore("Smart Grocery List").trim()
+                    } else {
+                        content.take(content.length / 2)
+                    }
+
+                    val groceryList = if (content.contains("# Smart Grocery List")) {
+                        content.substringAfter("# Smart Grocery List").trim()
+                    } else if (content.contains("Smart Grocery List")) {
+                        content.substringAfter("Smart Grocery List").trim()
+                    } else {
+                        content.takeLast(content.length / 2)
+                    }
+
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(24.dp),
@@ -78,7 +96,7 @@ fun InsightsScreen(
                             InsightSection(
                                 title = "Nutrient Analysis",
                                 icon = Icons.Rounded.AutoAwesome,
-                                content = content.substringBefore("Smart Grocery List").substringAfter("Nutrient Analysis").trim(),
+                                content = nutrientAnalysis,
                                 color = PrimaryPurple
                             )
                         }
@@ -86,7 +104,7 @@ fun InsightsScreen(
                             InsightSection(
                                 title = "Smart Grocery List",
                                 icon = Icons.Rounded.ShoppingCart,
-                                content = content.substringAfter("Smart Grocery List").trim(),
+                                content = groceryList,
                                 color = SuccessGreen
                             )
                         }
@@ -139,20 +157,28 @@ fun InsightSection(title: String, icon: ImageVector, content: String, color: Col
     Surface(
         color = CardBackground,
         shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth()
+        border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.2f)),
+        modifier = Modifier.fillMaxWidth(),
+        shadowElevation = 8.dp
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(text = title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Box(
+                    modifier = Modifier.size(40.dp).background(color.copy(alpha = 0.1f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(text = title, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             Text(
-                text = content.replace("- ", "• "),
+                text = content.replace("- ", "• ").replace("*", "").trim(),
                 color = TextSecondary,
-                fontSize = 14.sp,
-                lineHeight = 22.sp
+                fontSize = 15.sp,
+                lineHeight = 24.sp,
+                style = androidx.compose.ui.text.TextStyle(letterSpacing = 0.5.sp)
             )
         }
     }

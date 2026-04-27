@@ -226,19 +226,48 @@ fun ChatBubble(message: ChatMessage) {
         )
     ) {
         Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = alignment) {
-            Surface(
-                color = backgroundColor,
-                shape = shape,
-                modifier = Modifier.widthIn(max = 280.dp),
-                border = if (message.isBot) androidx.compose.foundation.BorderStroke(1.dp, InputBackground) else null
-            ) {
-                Text(
-                    text = message.text,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    modifier = Modifier.padding(16.dp)
-                )
+            Column(horizontalAlignment = if (message.isBot) Alignment.Start else Alignment.End) {
+                Surface(
+                    color = backgroundColor,
+                    shape = shape,
+                    modifier = Modifier.widthIn(max = 280.dp),
+                    border = if (message.isBot) androidx.compose.foundation.BorderStroke(1.dp, InputBackground) else null
+                ) {
+                    Text(
+                        text = message.text,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+                
+                if (message.isBot && message.reason != null) {
+                    var showReason by remember { mutableStateOf(false) }
+                    TextButton(onClick = { showReason = !showReason }) {
+                        Text(
+                            text = if (showReason) "Hide logic" else "Why this suggestion?",
+                            color = PrimaryPurple.copy(alpha = 0.7f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (showReason) {
+                        Surface(
+                            color = InputBackground.copy(alpha = 0.5f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.widthIn(max = 260.dp).padding(bottom = 8.dp)
+                        ) {
+                            Text(
+                                text = message.reason,
+                                color = TextSecondary,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(12.dp),
+                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                            )
+                        }
+                    }
+                }
             }
         }
     }

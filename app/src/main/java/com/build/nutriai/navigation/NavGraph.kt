@@ -19,6 +19,7 @@ import com.build.nutriai.ui.workout.WorkoutScreen
 import com.build.nutriai.ui.profile.ProfileScreen
 import com.build.nutriai.ui.chat.ChatScreen
 import com.build.nutriai.ui.scan.ScanScreen
+import com.build.nutriai.ui.scan.SearchFoodScreen
 import com.build.nutriai.ui.onboarding.OnboardingScreen
 import com.build.nutriai.ui.splash.SplashScreen
 import com.build.nutriai.ui.insights.InsightsScreen
@@ -33,8 +34,8 @@ fun NavGraph(
     mainViewModel: MainViewModel
 ) {
     val userProfile by mainViewModel.userProfile.collectAsStateWithLifecycle()
+    val nutritionState by mainViewModel.nutritionState.collectAsStateWithLifecycle()
     val dailyLog by mainViewModel.todayLog.collectAsStateWithLifecycle()
-    val insights by mainViewModel.insights.collectAsStateWithLifecycle()
     val chatMessages = mainViewModel.chatMessages
     val isChatLoading by mainViewModel.isChatLoading.collectAsStateWithLifecycle()
     val isLoggedIn by mainViewModel.isLoggedIn.collectAsStateWithLifecycle()
@@ -61,28 +62,28 @@ fun NavGraph(
         navController = navController,
         startDestination = Screen.Splash.route,
         enterTransition = {
-            slideIntoContainer(
-                AnimatedContentTransitionScope.SlideDirection.Start,
-                animationSpec = tween(400)
-            ) + fadeIn(animationSpec = tween(400))
+            fadeIn(animationSpec = tween(500)) + slideIntoContainer(
+                AnimatedContentTransitionScope.SlideDirection.Up,
+                animationSpec = tween(500)
+            )
         },
         exitTransition = {
-            slideOutOfContainer(
-                AnimatedContentTransitionScope.SlideDirection.Start,
-                animationSpec = tween(400)
-            ) + fadeOut(animationSpec = tween(400))
+            fadeOut(animationSpec = tween(500)) + slideOutOfContainer(
+                AnimatedContentTransitionScope.SlideDirection.Down,
+                animationSpec = tween(500)
+            )
         },
         popEnterTransition = {
-            slideIntoContainer(
-                AnimatedContentTransitionScope.SlideDirection.End,
-                animationSpec = tween(400)
-            ) + fadeIn(animationSpec = tween(400))
+            fadeIn(animationSpec = tween(500)) + slideIntoContainer(
+                AnimatedContentTransitionScope.SlideDirection.Down,
+                animationSpec = tween(500)
+            )
         },
         popExitTransition = {
-            slideOutOfContainer(
-                AnimatedContentTransitionScope.SlideDirection.End,
-                animationSpec = tween(400)
-            ) + fadeOut(animationSpec = tween(400))
+            fadeOut(animationSpec = tween(500)) + slideOutOfContainer(
+                AnimatedContentTransitionScope.SlideDirection.Up,
+                animationSpec = tween(500)
+            )
         }
     ) {
         composable(Screen.Splash.route) {
@@ -91,9 +92,8 @@ fun NavGraph(
                     val target = if (isLoggedIn == true) {
                         if (userProfile?.age == 0) Screen.Onboarding.route else Screen.Home.route
                     } else {
-                        if (isLoggedIn == false) Screen.Login.route else Screen.Splash.route // Wait if still null
+                        if (isLoggedIn == false) Screen.Login.route else Screen.Splash.route
                     }
-                    
                     if (target != Screen.Splash.route) {
                         navController.navigate(target) {
                             popUpTo(Screen.Splash.route) { inclusive = true }
@@ -103,11 +103,7 @@ fun NavGraph(
             )
         }
         composable(Screen.Login.route) {
-            LoginScreen(
-                onLoginSuccess = {
-                    mainViewModel.login()
-                }
-            )
+            LoginScreen(onLoginSuccess = { mainViewModel.login() })
         }
         composable(Screen.Onboarding.route) {
             OnboardingScreen(
@@ -121,7 +117,8 @@ fun NavGraph(
         }
         composable(Screen.Home.route) {
             HomeScreen(
-                userProfile = userProfile ?: UserProfile(),
+                mainViewModel = mainViewModel,
+                userProfile = userProfile ?: com.build.nutriai.data.local.entity.UserProfile(),
                 dailyLog = dailyLog,
                 dailyTasks = dailyTasks,
                 onAddWater = { mainViewModel.addWater(it) },
@@ -147,6 +144,7 @@ fun NavGraph(
             )
         }
         composable(Screen.Insights.route) {
+            val insights by mainViewModel.insights.collectAsStateWithLifecycle()
             InsightsScreen(
                 insightsResource = insights,
                 onGenerate = { mainViewModel.generateInsights() }
@@ -154,7 +152,8 @@ fun NavGraph(
         }
         composable(Screen.Profile.route) {
             ProfileScreen(
-                userProfile = userProfile ?: UserProfile(),
+                mainViewModel = mainViewModel,
+                userProfile = userProfile ?: com.build.nutriai.data.local.entity.UserProfile(),
                 onUpdateProfile = { mainViewModel.updateProfile(it) }
             )
         }
@@ -178,7 +177,19 @@ fun NavGraph(
                     navController.navigate(Screen.Home.route) {
                         popUpTo(Screen.Home.route) { inclusive = true }
                     }
-                }
+                },
+                onNavigateToSearch = { navController.navigate(Screen.SearchFood.route) }
+            )
+        }
+        composable(Screen.SearchFood.route) {
+            SearchFoodScreen(
+                onLogMeal = { cal, pro, carb, fat ->
+                    mainViewModel.logMeal(cal, pro, carb, fat)
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                    }
+                },
+                onBack = { navController.popBackStack() }
             )
         }
     }
