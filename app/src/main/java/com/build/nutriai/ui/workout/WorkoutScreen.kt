@@ -1,5 +1,6 @@
 package com.build.nutriai.ui.workout
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,10 +35,15 @@ import com.build.nutriai.util.Resource
 @Composable
 fun WorkoutScreen(
     planResource: Resource<String>?,
-    onGenerate: () -> Unit
+    onGenerate: () -> Unit,
+    onBackToHome: () -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
+
+    BackHandler {
+        onBackToHome()
+    }
 
     LaunchedEffect(planResource) {
         if (planResource is Resource.Success) {

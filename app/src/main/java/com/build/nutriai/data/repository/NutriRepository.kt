@@ -110,12 +110,64 @@ class NutriRepository(
         budget: String = "Standard"
     ): Resource<String> {
         val prompt = if (type == "diet") {
-            "Dietitian prompt: Generate a $duration $foodType diet for a ${profile.age}yo ${profile.gender}, ${profile.weight}kg, goal: ${profile.goal}. Budget: $budget. Detailed daily meals with portions."
+            """
+            Role: Expert Clinical Dietitian.
+            Task: Generate a highly detailed and scientific $duration diet plan.
+            User Profile:
+            - Age/Gender: ${profile.age}y ${profile.gender}
+            - Weight/Height: ${profile.weight}kg, ${profile.height}cm
+            - Activity Level: ${profile.activityLevel}
+            - Main Goal: ${profile.goal}
+            - Dietary Preference: $foodType
+            - Daily Budget: ₹$budget
+            - Daily Targets: ${profile.dailyCalorieGoal} kcal, ${profile.proteinGoal}g Protein, ${profile.carbsGoal}g Carbs, ${profile.fatGoal}g Fats.
+
+            Requirements:
+            1. Provide a day-by-day meal plan for $duration.
+            2. For each day, list Breakfast, Lunch, Dinner, and 2 Snacks.
+            3. Include specific ingredients and estimated portion sizes (in grams or cups).
+            4. Ensure the total daily calories and macros match the user's targets closely.
+            5. Provide 3 specific nutritional tips for achieving the ${profile.goal} goal.
+            6. Use clean Markdown formatting with bold headers and bullet points.
+            """.trimIndent()
         } else {
-            "Coach prompt: Generate a 6-day workout routine + 1 rest day for a ${profile.experienceLevel} level user aiming for ${profile.goal}. Exercises, sets, reps."
+            """
+            Role: Certified Strength & Conditioning Specialist.
+            Task: Generate an elite 6-day workout routine with 1 rest day.
+            User Profile:
+            - Goal: ${profile.goal}
+            - Experience Level: ${profile.experienceLevel}
+            - Weight/Height: ${profile.weight}kg, ${profile.height}cm
+            - Commitment: ${profile.workoutDaysPerWeek} days per week.
+
+            Requirements:
+            1. Provide a complete weekly schedule.
+            2. For each workout session, list:
+               - Exercise Name
+               - Exact Sets and Reps (or Rep range)
+               - Recommended Rest intervals
+               - RPE (Rate of Perceived Exertion) target for each lift.
+            3. Include a specific dynamic warm-up and a static cool-down/stretching routine.
+            4. Explain the 'Progressive Overload' strategy for this specific plan.
+            5. Use clean Markdown formatting.
+            """.trimIndent()
         }
 
-        val local = if (type == "diet") "Focus on ${profile.proteinGoal}g protein and whole foods." else LogicEngine.generateWorkout(profile.experienceLevel)
+        val local = if (type == "diet") {
+            """
+            🍎 **Local Balanced Diet Template** (Offline Mode)
+            
+            - **Breakfast**: Oats with milk and 1 banana OR 3 egg whites with whole grain toast.
+            - **Lunch**: 150g grilled chicken/paneer, 1 bowl brown rice, and a large green salad.
+            - **Snack 1**: A handful of almonds and 1 apple.
+            - **Dinner**: 1 bowl lentils (dal), 2 rotis, and mixed stir-fry vegetables.
+            - **Snack 2**: 1 scoop whey protein OR 1 cup curd/Greek yogurt.
+            
+            *Targets: Aim for ${profile.dailyCalorieGoal} kcal and ${profile.proteinGoal}g protein.*
+            """.trimIndent()
+        } else {
+            LogicEngine.generateWorkout(profile.experienceLevel)
+        }
 
         return withHybridLogic(localFallback = { local }) { path ->
             val request = GeminiRequest(contents = listOf(Content(parts = listOf(Part(text = prompt)))))

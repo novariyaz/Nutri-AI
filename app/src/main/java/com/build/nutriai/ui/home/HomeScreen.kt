@@ -1,5 +1,6 @@
 package com.build.nutriai.ui.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -54,8 +55,37 @@ fun HomeScreen(
     val nutritionState by mainViewModel.nutritionState.collectAsStateWithLifecycle()
     var showTaskPopup by remember { mutableStateOf(false) }
     var lastCompletedTask by remember { mutableStateOf<DailyTask?>(null) }
+    var showExitDialog by remember { mutableStateOf(false) }
+    
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
+
+    // Handle Back Press on Home Screen
+    BackHandler {
+        showExitDialog = true
+    }
+
+    if (showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            containerColor = CardBackground,
+            title = { Text("Exit App", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to exit NutriAI?", color = TextSecondary) },
+            confirmButton = {
+                TextButton(onClick = { 
+                    (context as? android.app.Activity)?.finish()
+                }) {
+                    Text("Yes, Exit", color = PrimaryPurple, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitDialog = false }) {
+                    Text("No", color = TextSecondary)
+                }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
+    }
 
     LaunchedEffect(completedTask) {
         if (completedTask != null) {

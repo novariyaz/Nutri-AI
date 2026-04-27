@@ -1,5 +1,6 @@
 package com.build.nutriai.ui.chat
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -34,10 +35,15 @@ import kotlinx.coroutines.launch
 fun ChatScreen(
     messages: List<ChatMessage>,
     isLoading: Boolean,
-    onSendMessage: (String) -> Unit
+    onSendMessage: (String) -> Unit,
+    onBackToHome: () -> Unit = {}
 ) {
     var textState by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+
+    BackHandler {
+        onBackToHome()
+    }
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {

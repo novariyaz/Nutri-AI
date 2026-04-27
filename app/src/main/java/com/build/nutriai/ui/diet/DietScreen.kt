@@ -1,5 +1,6 @@
 package com.build.nutriai.ui.diet
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -39,7 +40,8 @@ import com.build.nutriai.util.Resource
 @Composable
 fun DietScreen(
     planResource: Resource<String>?,
-    onGenerate: (duration: String, foodType: String, budget: String) -> Unit
+    onGenerate: (duration: String, foodType: String, budget: String) -> Unit,
+    onBackToHome: () -> Unit = {}
 ) {
     var selectedDuration by remember { mutableStateOf("1 Week") }
     var selectedFoodType by remember { mutableStateOf("Both") }
@@ -47,6 +49,10 @@ fun DietScreen(
 
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
+    
+    BackHandler {
+        onBackToHome()
+    }
     
     LaunchedEffect(planResource) {
         if (planResource is Resource.Success) {

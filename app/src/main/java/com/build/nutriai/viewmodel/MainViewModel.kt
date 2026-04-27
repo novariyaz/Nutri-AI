@@ -124,18 +124,26 @@ class MainViewModel(private val repository: NutriRepository) : ViewModel() {
         }
     }
 
-    fun logMeal(calories: Int, protein: Int, carbs: Int, fat: Int) {
+    fun logMeal(calories: Int, protein: Int, carbs: Int, fat: Int, onComplete: () -> Unit = {}) {
         viewModelScope.launch {
             try {
-                val currentLog = repository.getTodayLog().first() ?: DailyLog(LocalDate.now().toString())
+                val today = LocalDate.now().toString()
+                val currentLog = repository.getTodayLog().first() ?: DailyLog(today)
                 val updatedLog = currentLog.copy(
+                    date = today,
                     caloriesConsumed = currentLog.caloriesConsumed + calories,
                     proteinConsumed = currentLog.proteinConsumed + protein,
                     carbsConsumed = currentLog.carbsConsumed + carbs,
                     fatConsumed = currentLog.fatConsumed + fat
                 )
                 repository.saveDailyLog(updatedLog)
+                
+                // Small delay to ensure DB sync before navigating back
+                delay(200)
+                checkTaskCompletion()
+                onComplete()
             } catch (e: Exception) {
+                Log.e(TAG, "Failed to log meal", e)
                 _errorState.value = "Failed to log meal"
             }
         }

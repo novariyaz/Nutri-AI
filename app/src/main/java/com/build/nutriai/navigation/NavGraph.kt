@@ -34,7 +34,6 @@ fun NavGraph(
     mainViewModel: MainViewModel
 ) {
     val userProfile by mainViewModel.userProfile.collectAsStateWithLifecycle()
-    val nutritionState by mainViewModel.nutritionState.collectAsStateWithLifecycle()
     val dailyLog by mainViewModel.todayLog.collectAsStateWithLifecycle()
     val chatMessages = mainViewModel.chatMessages
     val isChatLoading by mainViewModel.isChatLoading.collectAsStateWithLifecycle()
@@ -127,41 +126,46 @@ fun NavGraph(
                 onPopupDismissed = { mainViewModel.clearCompletedTask() }
             )
         }
+        val backToHome = {
+            navController.navigate(Screen.Home.route) {
+                popUpTo(navController.graph.startDestinationId) {
+                    inclusive = false
+                }
+                launchSingleTop = true
+            }
+        }
         composable(Screen.Diet.route) {
             val dietPlanResource by mainViewModel.dietPlan.collectAsStateWithLifecycle()
             DietScreen(
                 planResource = dietPlanResource,
                 onGenerate = { duration, foodType, budget -> 
                     mainViewModel.generateDietPlan(duration, foodType, budget) 
-                }
+                },
+                onBackToHome = { backToHome() }
             )
         }
         composable(Screen.Workout.route) {
             val workoutPlanResource by mainViewModel.workoutPlan.collectAsStateWithLifecycle()
             WorkoutScreen(
                 planResource = workoutPlanResource,
-                onGenerate = { mainViewModel.generateWorkoutPlan() }
-            )
-        }
-        composable(Screen.Insights.route) {
-            val insights by mainViewModel.insights.collectAsStateWithLifecycle()
-            InsightsScreen(
-                insightsResource = insights,
-                onGenerate = { mainViewModel.generateInsights() }
+                onGenerate = { mainViewModel.generateWorkoutPlan() },
+                onBackToHome = { backToHome() }
             )
         }
         composable(Screen.Profile.route) {
             ProfileScreen(
                 mainViewModel = mainViewModel,
                 userProfile = userProfile ?: com.build.nutriai.data.local.entity.UserProfile(),
-                onUpdateProfile = { mainViewModel.updateProfile(it) }
+                onUpdateProfile = { mainViewModel.updateProfile(it) },
+                onBackToHome = { backToHome() }
             )
         }
         composable(Screen.Chat.route) {
             ChatScreen(
                 messages = chatMessages,
                 isLoading = isChatLoading,
-                onSendMessage = { mainViewModel.sendMessage(it) }
+                onSendMessage = { mainViewModel.sendMessage(it) },
+                onBackToHome = { backToHome() }
             )
         }
         composable(Screen.Scan.route) {
@@ -173,23 +177,23 @@ fun NavGraph(
                     mainViewModel.getProductByBarcode(barcode) { res -> callback(res) }
                 },
                 onLogMeal = { cal, pro, carb, fat ->
-                    mainViewModel.logMeal(cal, pro, carb, fat)
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) { inclusive = true }
+                    mainViewModel.logMeal(cal, pro, carb, fat) {
+                        navController.popBackStack(Screen.Home.route, inclusive = false)
                     }
                 },
-                onNavigateToSearch = { navController.navigate(Screen.SearchFood.route) }
+                onNavigateToSearch = { navController.navigate(Screen.SearchFood.route) },
+                onBackToHome = { backToHome() }
             )
         }
         composable(Screen.SearchFood.route) {
             SearchFoodScreen(
                 onLogMeal = { cal, pro, carb, fat ->
-                    mainViewModel.logMeal(cal, pro, carb, fat)
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) { inclusive = true }
+                    mainViewModel.logMeal(cal, pro, carb, fat) {
+                        navController.popBackStack(Screen.Home.route, inclusive = false)
                     }
                 },
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onBackToHome = { backToHome() }
             )
         }
     }

@@ -27,7 +27,6 @@ fun BottomNavBar(navController: NavController) {
     val items = listOf(
         NavigationItem.Home,
         NavigationItem.Diet,
-        NavigationItem.Insights,
         NavigationItem.Scan,
         NavigationItem.Workout,
         NavigationItem.Chat
@@ -106,7 +105,6 @@ sealed class NavigationItem(
 ) {
     object Home : NavigationItem(Screen.Home, Icons.Rounded.Home, Icons.Rounded.Home)
     object Diet : NavigationItem(Screen.Diet, Icons.Rounded.Restaurant, Icons.Rounded.Restaurant)
-    object Insights : NavigationItem(Screen.Insights, Icons.Rounded.AutoGraph, Icons.Rounded.AutoGraph)
     object Scan : NavigationItem(Screen.Scan, Icons.Rounded.QrCodeScanner, Icons.Rounded.QrCodeScanner)
     object Workout : NavigationItem(Screen.Workout, Icons.Rounded.FitnessCenter, Icons.Rounded.FitnessCenter)
     object Chat : NavigationItem(Screen.Chat, Icons.Rounded.ChatBubble, Icons.Rounded.ChatBubble)

@@ -32,10 +32,15 @@ import com.build.nutriai.ui.theme.*
 fun ProfileScreen(
     mainViewModel: com.build.nutriai.viewmodel.MainViewModel,
     userProfile: UserProfile,
-    onUpdateProfile: (UserProfile) -> Unit
+    onUpdateProfile: (UserProfile) -> Unit,
+    onBackToHome: () -> Unit = {}
 ) {
     val nutritionState by mainViewModel.nutritionState.collectAsStateWithLifecycle()
     var showEditDialog by remember { mutableStateOf(false) }
+
+    androidx.activity.compose.BackHandler {
+        onBackToHome()
+    }
 
     if (showEditDialog) {
         EditProfileDialog(

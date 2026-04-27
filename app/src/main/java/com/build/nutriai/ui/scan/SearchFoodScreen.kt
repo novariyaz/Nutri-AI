@@ -1,5 +1,6 @@
 package com.build.nutriai.ui.scan
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,10 +25,19 @@ import com.build.nutriai.ui.theme.*
 @Composable
 fun SearchFoodScreen(
     onLogMeal: (Int, Int, Int, Int) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onBackToHome: () -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     val results = remember(query) { LocalFoodDatabase.search(query) }
+    var isProcessing by remember { mutableStateOf(false) }
+    
+    var selectedFood by remember { mutableStateOf<LocalFoodDatabase.FoodItem?>(null) }
+    var grams by remember { mutableStateOf(100f) }
+
+    BackHandler {
+        onBackToHome()
+    }
 
     Scaffold(
         topBar = {
@@ -49,6 +59,7 @@ fun SearchFoodScreen(
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = PrimaryPurple) },
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true,
+                    enabled = !isProcessing,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = CardBackground,
                         unfocusedContainerColor = CardBackground,
@@ -59,37 +70,93 @@ fun SearchFoodScreen(
                         unfocusedTextColor = TextPrimary
                     )
                 )
+                if (isProcessing) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(2.dp), color = PrimaryPurple)
+                } else {
+                    Spacer(modifier = Modifier.height(2.dp))
+                }
                 Spacer(modifier = Modifier.height(12.dp))
             }
         },
         containerColor = DarkBackground
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            if (results.isEmpty() && query.isNotEmpty()) {
-                item {
-                    Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Rounded.Search, null, tint = TextSecondary, modifier = Modifier.size(48.dp))
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text("No items found for '$query'", color = TextSecondary, textAlign = TextAlign.Center)
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            if (selectedFood != null) {
+                // Grams Slider Section for selected food
+                val factor = grams / 100f
+                val currentCalories = (selectedFood!!.calories * factor).toInt()
+                val currentProtein = (selectedFood!!.protein * factor).toInt()
+                val currentCarbs = (selectedFood!!.carbs * factor).toInt()
+                val currentFat = (selectedFood!!.fat * factor).toInt()
+
+                Surface(
+                    color = CardBackground,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.padding(16.dp).fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(24.dp)) {
+                        Text(selectedFood!!.name, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("${currentCalories} kcal total", color = PrimaryPurple, fontSize = 16.sp)
+                        
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        Text(text = "Amount: ${grams.toInt()}g", color = TextSecondary, fontSize = 12.sp)
+                        Slider(
+                            value = grams,
+                            onValueChange = { grams = it },
+                            valueRange = 0f..1000f,
+                            colors = SliderDefaults.colors(thumbColor = PrimaryPurple, activeTrackColor = PrimaryPurple)
+                        )
+                        
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        Button(
+                            onClick = {
+                                if (!isProcessing) {
+                                    isProcessing = true
+                                    onLogMeal(currentCalories, currentProtein, currentCarbs, currentFat)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+                        ) {
+                            Text("Confirm & Log")
+                        }
+                        
+                        TextButton(onClick = { selectedFood = null }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                            Text("Cancel", color = TextSecondary)
                         }
                     }
                 }
-            } else if (results.isEmpty()) {
-                item {
-                    Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Start typing to search offline database", color = TextSecondary, textAlign = TextAlign.Center)
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (results.isEmpty() && query.isNotEmpty()) {
+                    item {
+                        Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Rounded.Search, null, tint = TextSecondary, modifier = Modifier.size(48.dp))
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text("No items found for '$query'", color = TextSecondary, textAlign = TextAlign.Center)
+                            }
+                        }
                     }
-                }
-            } else {
-                items(results) { food ->
-                    FoodResultItem(food) {
-                        onLogMeal(food.calories, food.protein, food.carbs, food.fat)
-                        onBack()
+                } else if (results.isEmpty()) {
+                    item {
+                        Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Start typing to search offline database", color = TextSecondary, textAlign = TextAlign.Center)
+                        }
+                    }
+                } else {
+                    items(results) { food ->
+                        FoodResultItem(food) {
+                            selectedFood = food
+                            grams = 100f
+                        }
                     }
                 }
             }
