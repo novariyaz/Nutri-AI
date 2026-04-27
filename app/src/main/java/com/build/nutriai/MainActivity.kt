@@ -42,6 +42,7 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+import java.util.Properties
 
 class MainActivity : ComponentActivity() {
     private val requestPermissionLauncher = registerForActivityResult(
@@ -63,10 +64,7 @@ class MainActivity : ComponentActivity() {
             .add(KotlinJsonAdapterFactory())
             .build()
 
-        val db = Room.databaseBuilder(
-            applicationContext,
-            NutriDatabase::class.java, "nutri-db"
-        ).fallbackToDestructiveMigration(true).build()
+        val db = NutriDatabase.getInstance(this)
 
         val logging = HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BODY
@@ -88,12 +86,9 @@ class MainActivity : ComponentActivity() {
         
         val geminiApi = retrofit.create(GeminiApiService::class.java)
         val foodApi = foodRetrofit.create(FoodApiService::class.java)
-        val repository = NutriRepository(db.userDao(), geminiApi, foodApi)
+        val repository = NutriRepository(db.userDao(), geminiApi, foodApi, applicationContext)
         
-        repository.setApiKeys(
-            primary = BuildConfig.API_KEY,
-            backup = BuildConfig.BACKUP_API_KEY
-        )
+        repository.setApiKeys(primary = BuildConfig.API_KEY)
 
         setContent {
             NutriAITheme {
